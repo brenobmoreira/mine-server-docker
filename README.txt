@@ -1,37 +1,73 @@
-# Servidor de Minecraft - PaperMC + Playit.gg
+# Servidores de Minecraft - Docker
 
-Este repositório contém os passos para iniciar e gerenciar o servidor de Minecraft utilizando Docker e Playit.gg para contornar o CGNAT.
+Este repositório contém dois servidores independentes, cada um na sua pasta
+dentro de `docker/`, cada um com seu próprio `docker-compose.yml`, `.env` e
+pasta de dados em `data/`:
+
+* `docker/vanilla` — servidor PaperMC (vanilla + plugins), porta 25565.
+* `docker/mods`    — servidor com o modpack "Dungeon Heroes" (Fabric) via
+  CurseForge (AUTO_CURSEFORGE), porta 25566.
+
+Os dois podem rodar ao mesmo tempo na mesma máquina, sem conflito de porta
+ou de nome de container.
+
+## 0. Pré-requisitos únicos do servidor com mods
+
+1. Gerar sua própria API Key do CurseForge em https://console.curseforge.com/
+   (seção "API Keys") e colar em `docker/mods/.env`, na variável
+   `CF_API_KEY`.
+2. `docker/mods/.env` já está preenchido com a mesma PLAYIT_SECRET_KEY do
+   servidor vanilla — isso funciona para os dois túneis se o playit.gg
+   permitir múltiplos tunnels na mesma secret key. Se notar conflito
+   (um túnel derrubando o outro), crie um segundo tunnel dedicado no painel
+   do playit.gg e troque a chave em `docker/mods/.env`.
 
 ## 1. Ligar o Túnel (Playit.gg)
-O túnel é responsável por gerar o IP público para os jogadores externos se conectarem.
-* Abra um terminal.
-* Execute o comando do agente (substitua `<SUA_SECRET_KEY>` pela chave obtida no painel do playit.gg):
-  sudo docker run --rm -it --net=host -e SECRET_KEY=<SUA_SECRET_KEY> ghcr.io/playit-cloud/playit-agent:1.0
-* Nunca commite a secret_key no repositório — mantenha-a apenas local (ex: variável de ambiente ou arquivo `.env` ignorado pelo git).
-* Mantenha este terminal aberto (se fechar, o túnel cai).
-* Verifique o IP gerado na aba "Tunnels" no painel do site playit.gg.
 
-## 2. Ligar o Servidor de Minecraft
-O servidor roda em um container Docker isolado em segundo plano.
-* Abra um NOVO terminal.
-* Navegue até a pasta do servidor: 
-  cd ~/minecraft-server
-* Suba o servidor: 
+Cada pasta sobe seu próprio túnel junto com `docker compose up -d`
+(serviço `playit`). Verifique o IP gerado na aba "Tunnels" no painel do
+site playit.gg.
+
+## 2. Ligar um Servidor de Minecraft
+
+* Servidor vanilla (Paper):
+  cd ~/minecraft-server/docker/vanilla
   sudo docker compose up -d
 
+* Servidor com mods (Dungeon Heroes):
+  cd ~/minecraft-server/docker/mods
+  sudo docker compose up -d
+  Na primeira subida ele baixa o modpack inteiro (mods + loader Fabric),
+  acompanhe com:
+  sudo docker compose logs -f minecraft
+
 ## 3. Gerenciar Jogadores (Whitelist e Admin)
-Como o servidor é trancado por padrão, é necessário liberar os nicks manualmente pelo terminal.
-* Adicionar alguém à whitelist: 
+
+* Vanilla:
   sudo docker exec -i mc_server rcon-cli whitelist add <NICK_DO_JOGADOR>
-* Dar permissão de administrador (OP): 
   sudo docker exec -i mc_server rcon-cli op <SEU_NICK>
 
-## 4. Como Conectar no Jogo
-* Host (Máquina Local): Conectar pelo endereço `localhost`
-* Amigos (Externos): Conectar pelo endereço gerado no Playit (ex: palavra-aleatoria.auto.playit.gg).
+* Mods:
+  sudo docker exec -i mc_server_mods rcon-cli whitelist add <NICK_DO_JOGADOR>
+  sudo docker exec -i mc_server_mods rcon-cli op <SEU_NICK>
 
-## 5. Como Desligar o Servidor
-Para garantir que o mapa seja salvo corretamente e liberar a memória da máquina:
-* Volte ao terminal do Playit e pressione `Ctrl + C` para derrubar o túnel.
-* No terminal do servidor, execute: 
+## 4. Como Conectar no Jogo
+
+* Vanilla: `localhost:25565` (local) ou o endereço gerado no túnel Playit
+  do servidor vanilla (externos).
+* Mods: `localhost:25566` (local) ou o endereço gerado no túnel Playit do
+  servidor de mods (externos). Os jogadores precisam ter o mesmo modpack
+  Fabric instalado no client (o CurseForge/Overwolf App instala
+  automaticamente).
+
+## 5. Como Desligar um Servidor
+
+Dentro da pasta do servidor desejado (`docker/vanilla` ou `docker/mods`):
   sudo docker compose stop
+
+## 6. Atualizando o modpack de mods
+
+Dentro de `docker/mods`:
+  sudo docker compose up -d
+A imagem detecta uma nova versão do CF_SLUG e atualiza automaticamente,
+preservando o mundo salvo em `data/mods`.

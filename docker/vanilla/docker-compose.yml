@@ -14,7 +14,7 @@ services:
       ENFORCE_WHITELIST: "TRUE"
       VERSION: "26.2"
     volumes:
-      - ./data:/data
+      - ../../data/vanilla:/data
     restart: unless-stopped
 
   playit:
